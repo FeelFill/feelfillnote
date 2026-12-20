@@ -9,7 +9,7 @@ GitHub Pages(main 브랜치 루트)로 배포하는 PWA예요. 배포 주소: ht
 
 ## 지킬 것
 1. **저장 키는 바꾸지 마세요.** 기존 사용자 기록이 사라진 것처럼 보여요.
-   - `theme_pref`, `wk_pane`, `monthly_goal_YYYY-MM`, `meds_list`, `meds_taken_YYYY-MM-DD`, `routines_list`, `routine_log_YYYY-MM`, `todo_YYYY-MM-DD`, `todo_manual_YYYY-MM-DD`, `meal_YYYY-MM-DD`, `diary_YYYY-MM`, `monthly_review_YYYY-MM`, `pilnote_intro_seen`
+   - `theme_pref`, `wk_pane`, `monthly_goal_YYYY-MM`, `meds_list`, `meds_taken_YYYY-MM-DD`, `routines_list`, `routine_log_YYYY-MM`, `todo_YYYY-MM-DD`, `todo_manual_YYYY-MM-DD`, `meal_YYYY-MM-DD`, `diary_YYYY-MM`, `monthly_review_YYYY-MM`, `pilnote_intro_seen`, `pilnote_install_seen`, `pilnote_meds_cleanup`
 2. **아이콘 등 파일을 바꾸면 `sw.js`의 `VERSION` 숫자를 하나 올려요**(예: `pilnote-v1` → `pilnote-v2`).
 3. **서비스 워커는 `pilnote-`로 시작하는 캐시만 지워요.** 할망수첩 캐시를 건드리지 않도록 이 규칙을 유지해요.
 4. 새로 추가하는 화면 문구는 한국어 해요체로 맞춰요. 원래 명세에 있는 문구는 명세 그대로 둬요.

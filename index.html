@@ -574,13 +574,56 @@ html[data-theme="dark"] .intro-panel { box-shadow: 0 18px 44px rgba(0, 0, 0, .6)
 @keyframes introFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes introRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
+/* 홈 화면 추가 안내(바텀시트) · 하단 링크 */
+.app-foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 6px; margin-top: 4px; padding: 6px 0 2px; }
+.foot-link {
+  border: 0; background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  letter-spacing: -0.02em; padding: 8px 6px; min-height: 36px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.foot-link:active { color: var(--ink); }
+.sheet-scrim {
+  position: fixed; inset: 0; z-index: 1450; display: flex; align-items: flex-end; justify-content: center; background: rgba(17, 24, 39, .42);
+  animation: introFade .18s ease;
+}
+html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
+.sheet-panel {
+  width: min(100%, 520px); max-height: 92vh; overflow-y: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--border);
+  border-bottom: 0; border-radius: 20px 20px 0 0; padding: 18px 18px calc(16px + env(safe-area-inset-bottom)); outline: none;
+  box-shadow: 0 -10px 30px rgba(17, 24, 39, .18); animation: sheetUp .24s cubic-bezier(.2, .8, .2, 1);
+}
+.sheet-grip { width: 40px; height: 4px; border-radius: 999px; background: var(--border-strong); margin: -6px auto 12px; }
+.sheet-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.035em; }
+.sheet-sub { margin: 4px 0 14px; font-size: 12.5px; color: var(--ink-muted); letter-spacing: -0.02em; line-height: 1.5; word-break: keep-all; }
+.install-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.install-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.install-num {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex;
+  align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-top: 1px;
+}
+.install-ico { display: inline-block; width: 16px; height: 16px; margin: 0 2px; vertical-align: -3px; }
+.install-note {
+  margin: 0 0 12px; padding: 9px 11px; border-radius: 10px; background: var(--paper-alt); color: var(--ink-muted); font-size: 12px;
+  letter-spacing: -0.02em; line-height: 1.5; word-break: keep-all;
+}
+.install-note b { color: var(--ink); }
+.install-url { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--ink); word-break: break-all; -webkit-user-select: all; user-select: all; }
+.sheet-actions { display: flex; flex-direction: column; gap: 7px; }
+.sheet-btn {
+  width: 100%; min-height: 46px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--paper); color: var(--ink);
+  font-family: var(--font-sans); font-size: 14px; font-weight: 700; letter-spacing: -0.02em; cursor: pointer;
+}
+.sheet-btn--dark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sheet-btn--quiet { border-color: transparent; background: transparent; color: var(--ink-muted); font-weight: 600; }
+.sheet-btn:active { transform: scale(.98); }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* 접근성 */
 [role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
   .mood-chip { transition: none; }
   .defer-zone, .todo-toast, .todo-ghost { transition: none; }
-  .intro-scrim, .intro-panel { animation: none; }
+  .intro-scrim, .intro-panel, .sheet-scrim, .sheet-panel { animation: none; }
 }
 @media (max-width: 359px) {
   .day .d-wd { font-size: 9px; }
@@ -721,6 +764,22 @@ html[data-theme="dark"] .intro-panel { box-shadow: 0 18px 44px rgba(0, 0, 0, .6)
       <textarea id="reviewArea" class="review-area" placeholder="이번 달을 돌아보며 잘한 점, 아쉬운 점, 다음 달 다짐을 적어 보세요..."></textarea>
     </section>
   </main>
+
+  <footer class="app-foot">
+    <button type="button" class="foot-link" id="introLink">필노트 사용법</button>
+    <button type="button" class="foot-link" id="installLink" hidden>홈 화면에 앱처럼 추가하기</button>
+  </footer>
+</div>
+
+<!-- 홈 화면 추가 안내 -->
+<div class="sheet-scrim hidden" id="installSheet">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle" tabindex="-1">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <h2 class="sheet-title" id="installTitle">홈 화면에 추가</h2>
+    <p class="sheet-sub" id="installSub"></p>
+    <div id="installBody"></div>
+    <div class="sheet-actions" id="installActions"></div>
+  </div>
 </div>
 <!-- 첫 방문 사용법 팝업 -->
 <div class="intro-scrim hidden" id="introModal">
@@ -837,9 +896,14 @@ html[data-theme="dark"] .intro-panel { box-shadow: 0 18px 44px rgba(0, 0, 0, .6)
   });
 
   /* ───────── 1. 오늘 약 · 영양제 ───────── */
-  var DEFAULT_MEDS = ['신지록신', '유산균', '종합비타민'];
+  var DEFAULT_MEDS = ['유산균', '종합비타민'];
   var meds = readJSON('meds_list', null);
   if (!Array.isArray(meds)) { meds = DEFAULT_MEDS.slice(); writeJSON('meds_list', meds); }
+  // 예전 기본값이던 '신지록신'은 이미 저장된 목록에서도 한 번만 빼 준다(이후 직접 추가하면 그대로 둠)
+  if (lsGet('pilnote_meds_cleanup') !== '1') {
+    if (meds.indexOf('신지록신') >= 0) { meds = meds.filter(function (m) { return m !== '신지록신'; }); writeJSON('meds_list', meds); }
+    lsSet('pilnote_meds_cleanup', '1');
+  }
   var medsTaken = readJSON('meds_taken_' + TODAY_STR, {});
   if (!isObj(medsTaken)) medsTaken = {};
   var medsPills = $('medsPills');
@@ -2250,6 +2314,193 @@ html[data-theme="dark"] .intro-panel { box-shadow: 0 18px 44px rgba(0, 0, 0, .6)
     introModal.classList.add('hidden');
     lsSet(INTRO_KEY, '1');
     if (introLastFocus && introLastFocus.focus) { try { introLastFocus.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }
+    if (install.pendingAuto) {
+      install.pendingAuto = false;
+      setTimeout(function () { if (!isOverlayOpen()) openInstall(); }, 350);
+    }
+  }
+  function isIntroOpen() { return !introModal.classList.contains('hidden'); }
+  $('introLink').addEventListener('click', openIntro);
+
+  /* ───────── 홈 화면 추가 안내 (할망수첩과 같은 흐름) ───────── */
+  var INSTALL_SEEN_KEY = 'pilnote_install_seen';
+  var install = { deferred: null, pendingAuto: false };
+  var installSheet = $('installSheet');
+  function isInstallOpen() { return !installSheet.classList.contains('hidden'); }
+  function isOverlayOpen() { return isIntroOpen() || isInstallOpen(); }
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+    } catch (e) { /* 무시 */ }
+    return window.navigator.standalone === true;
+  }
+  function envInfo() {
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isAndroid = /Android/i.test(ua);
+    var inApp = '';
+    if (/KAKAOTALK/i.test(ua)) inApp = 'kakao';
+    else if (/Instagram/i.test(ua)) inApp = 'instagram';
+    else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) inApp = 'facebook';
+    else if (/NAVER\(inapp|NAVER\//i.test(ua)) inApp = 'naver';
+    else if (/\bLine\//i.test(ua)) inApp = 'line';
+    else if (/DaumApps|DaumDevice/i.test(ua)) inApp = 'daum';
+    else if (/\bBAND\//i.test(ua)) inApp = 'band';
+    else if (/everytimeApp|Barcelona|Threads|TikTok|musical_ly|Snapchat|Twitter/i.test(ua)) inApp = 'other';
+    else if (isAndroid && /; wv\)/.test(ua)) inApp = 'other';
+    else if (isIOS && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|Whale/i.test(ua)) inApp = 'other';
+    var iosBrowser = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS|Whale/i.test(ua);
+    return { isIOS: isIOS, isAndroid: isAndroid, mobile: isIOS || isAndroid, inApp: inApp, iosBrowser: iosBrowser };
+  }
+  var SHARE_ICON = '<svg class="install-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  function stepsHtml(steps) {
+    return '<ol class="install-steps">' + steps.map(function (st, i) {
+      return '<li><span class="install-num">' + (i + 1) + '</span><span>' + st + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function renderInstallSheet() {
+    var env = envInfo();
+    var url = location.href.split('#')[0];
+    var title = '홈 화면에 추가';
+    var sub = '앱 설치 없이, 홈 화면 아이콘을 누르면 바로 필노트가 열려요.';
+    var body = '';
+    var actions = [];
+    var close = '<button type="button" class="sheet-btn sheet-btn--quiet" data-act="close">닫기</button>';
+    var copy = '<button type="button" class="sheet-btn" data-act="copy">링크 복사</button>';
+    if (env.inApp === 'kakao') {
+      title = '브라우저에서 열어 주세요';
+      sub = '카카오톡 안에서는 홈 화면에 추가할 수 없어요.';
+      body = '<p class="install-note">기본 브라우저(' + (env.isIOS ? 'Safari' : '크롬·삼성 인터넷') + ')로 연 다음 홈 화면에 추가하면 앱처럼 쓸 수 있어요. 기록은 연 브라우저에만 저장돼요.</p>';
+      actions.push('<button type="button" class="sheet-btn sheet-btn--dark" data-act="kakao">다른 브라우저로 열기</button>');
+      actions.push(copy);
+    } else if (env.inApp) {
+      title = '브라우저에서 열어 주세요';
+      sub = '앱 안의 브라우저에서는 홈 화면에 추가할 수 없어요.';
+      body = stepsHtml([
+        '화면 위나 아래의 <b>⋯</b> 또는 <b>⋮</b> 메뉴를 누르세요.',
+        env.isIOS ? '<b>Safari로 열기</b> 또는 <b>외부 브라우저로 열기</b>를 고르세요.' : '<b>다른 브라우저로 열기</b> 또는 <b>Chrome에서 열기</b>를 고르세요.',
+        '메뉴가 없으면 아래 <b>링크 복사</b>를 누르고 브라우저 주소창에 붙여 넣으세요.'
+      ]) + '<p class="install-note">이 링크<span class="install-url">' + escapeHtml(url) + '</span></p>';
+      actions.push('<button type="button" class="sheet-btn sheet-btn--dark" data-act="copy">링크 복사</button>');
+    } else if (env.isIOS) {
+      body = stepsHtml(env.iosBrowser ? [
+        '주소창 옆의 공유 버튼' + SHARE_ICON + '을 누르세요.',
+        '목록에서 <b>홈 화면에 추가</b>를 고르세요.',
+        '오른쪽 위 <b>추가</b>를 누르면 끝!'
+      ] : [
+        'Safari 아래쪽(또는 주소창 옆 <b>⋯</b>)의 공유 버튼' + SHARE_ICON + '을 누르세요.',
+        '목록을 내려 <b>홈 화면에 추가</b>를 고르세요.',
+        '오른쪽 위 <b>추가</b>를 누르면 끝!'
+      ]) + '<p class="install-note">아이폰은 홈 화면 아이콘으로 연 필노트와 Safari에서 연 필노트의 저장 공간이 따로일 수 있어요. 홈 화면에 추가한 뒤에는 <b>그 아이콘으로 열어</b> 기록하세요.</p>';
+    } else if (env.isAndroid) {
+      if (install.deferred) {
+        body = '<p class="install-note">아래 버튼을 누르고 <b>설치</b>(또는 <b>추가</b>)를 고르면 홈 화면에 필노트 아이콘이 생겨요.</p>';
+        actions.push('<button type="button" class="sheet-btn sheet-btn--dark" data-act="prompt">홈 화면에 추가</button>');
+      } else {
+        body = stepsHtml([
+          '브라우저 오른쪽 위(또는 아래)의 메뉴 <b>⋮</b> 또는 <b>≡</b>를 누르세요.',
+          '<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 고르세요.',
+          '<b>추가</b>를 누르면 홈 화면에 아이콘이 생겨요.'
+        ]);
+      }
+    } else {
+      sub = '휴대폰에서 쓰면 더 편해요.';
+      body = '<p class="install-note">휴대폰 브라우저에서 이 링크를 열고 홈 화면에 추가하면 앱처럼 쓸 수 있어요. 기록은 기기마다 따로 저장돼요.<span class="install-url">' + escapeHtml(url) + '</span></p>';
+      if (install.deferred) actions.push('<button type="button" class="sheet-btn sheet-btn--dark" data-act="prompt">이 컴퓨터에 설치</button>');
+      actions.push(copy);
+    }
+    actions.push(close);
+    $('installTitle').textContent = title;
+    $('installSub').textContent = sub;
+    $('installBody').innerHTML = body;
+    $('installBody').classList.toggle('hidden', !body);
+    $('installActions').innerHTML = actions.join('');
+  }
+  function openInstall() {
+    renderInstallSheet();
+    installSheet.classList.remove('hidden');
+    var panel = installSheet.querySelector('.sheet-panel');
+    try { panel.focus({ preventScroll: true }); } catch (e) { panel.focus(); }
+    lsSet(INSTALL_SEEN_KEY, String(Date.now()));
+  }
+  function closeInstall() { installSheet.classList.add('hidden'); }
+  function installPrompt() {
+    var ev = install.deferred;
+    if (!ev) { renderInstallSheet(); return; }
+    install.deferred = null;
+    try {
+      ev.prompt();
+      var pr = ev.userChoice;
+      if (pr && typeof pr.then === 'function') {
+        pr.then(function (choice) {
+          if (choice && choice.outcome === 'accepted') { closeInstall(); showToast('홈 화면에 필노트를 추가했어요', [], { ms: 2400 }); }
+          else renderInstallSheet();
+        }, function () { renderInstallSheet(); });
+      }
+    } catch (e) { renderInstallSheet(); }
+  }
+  function installCopy() {
+    var url = location.href.split('#')[0];
+    function done(ok) { showToast(ok ? '링크를 복사했어요. 브라우저 주소창에 붙여 넣어 주세요' : '링크를 복사하지 못했어요. 주소를 길게 눌러 복사해 주세요', [], { ms: 2800 }); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
+  installSheet.addEventListener('click', function (e) {
+    if (e.target === installSheet) { closeInstall(); return; }
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.dataset.act;
+    if (act === 'close') closeInstall();
+    else if (act === 'copy') installCopy();
+    else if (act === 'prompt') installPrompt();
+    else if (act === 'kakao') location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0]);
+  });
+  installSheet.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); closeInstall(); }
+  });
+  $('installLink').addEventListener('click', openInstall);
+  function setupInstall() {
+    var link = $('installLink');
+    var standalone = isStandalone();
+    link.hidden = standalone;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      install.deferred = e;
+      if (isInstallOpen()) renderInstallSheet();
+    });
+    window.addEventListener('appinstalled', function () {
+      install.deferred = null;
+      link.hidden = true;
+      if (isInstallOpen()) closeInstall();
+    });
+    if (standalone) return;
+    var env = envInfo();
+    if (!env.mobile) return;
+    var auto = false;
+    if (env.inApp) {
+      try {
+        if (!window.sessionStorage.getItem(INSTALL_SEEN_KEY)) { window.sessionStorage.setItem(INSTALL_SEEN_KEY, '1'); auto = true; }
+      } catch (e) { auto = !lsGet(INSTALL_SEEN_KEY); }
+    } else {
+      auto = !lsGet(INSTALL_SEEN_KEY);
+    }
+    if (!auto) return;
+    setTimeout(function () {
+      if (isIntroOpen() || lsGet(INTRO_KEY) !== '1') { install.pendingAuto = true; return; } // 사용법 팝업을 닫은 뒤에 띄운다
+      if (isOverlayOpen()) return;
+      openInstall();
+    }, 900);
   }
   $('introOk').addEventListener('click', closeIntro);
   introModal.addEventListener('keydown', function (e) {
@@ -2266,6 +2517,7 @@ html[data-theme="dark"] .intro-panel { box-shadow: 0 18px 44px rgba(0, 0, 0, .6)
   renderTodayDiaryControls();
   renderMoodChart();
   if (lsGet(INTRO_KEY) !== '1') openIntro();
+  setupInstall();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
