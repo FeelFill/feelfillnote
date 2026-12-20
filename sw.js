@@ -5,7 +5,7 @@
  * - 같은 주소(feelfill.github.io)를 쓰는 다른 앱의 캐시를 지우지 않도록 'pilnote-'로 시작하는 캐시만 정리한다.
  * 앱 파일을 바꿔 다시 배포할 때는 VERSION 숫자를 올려 주세요.
  */
-var VERSION = 'pilnote-v7';
+var VERSION = 'pilnote-v8';
 var FONT_CACHE = 'pilnote-fonts-v1';
 var PREFIX = 'pilnote-';
 var CORE = [
