@@ -1,7 +1,7 @@
 {
   "name": "필노트",
   "short_name": "필노트",
-  "description": "오늘·루틴·식단·일기·회고를 한 화면에서 관리하는 노트",
+  "description": "fill & feel · 하루를 채우고 기록하는 노트",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
