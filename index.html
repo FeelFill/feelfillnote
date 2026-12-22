@@ -2649,9 +2649,14 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     var current = collectBackup();
     Object.keys(current).forEach(function (k) { lsDel(k); });
     keys.forEach(function (k) { lsSet(k, data[k]); });
-    var done = function () { location.reload(); };
-    if (window.__aitStore && window.__aitStore.flush) window.__aitStore.flush().then(done, done);
-    else done();
+    if (!window.__aitStore || !window.__aitStore.flush) { location.reload(); return; }
+    window.__aitStore.flush().then(function (saved) {
+      if (saved) { location.reload(); return; }
+      // 저장하지 못했으면 원래 기록으로 되돌려요
+      keys.forEach(function (k) { lsDel(k); });
+      Object.keys(current).forEach(function (k) { lsSet(k, current[k]); });
+      showToast('백업을 불러오지 못했어요. 기존 기록은 그대로예요', [], { ms: 3400 });
+    });
   }
 
   /* ───────── 날짜가 바뀐 뒤 다시 열면 새로 고침 (앱인토스 버전만) ───────── */
@@ -2660,10 +2665,14 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     if (ymd(new Date()) === TODAY_STR) return;
     var a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // 적는 중이면 다음 기회에
-    var go = function () { location.reload(); };
-    if (window.__aitStore && window.__aitStore.flush) window.__aitStore.flush().then(go, go);
-    else go();
+    if (!window.__aitStore || !window.__aitStore.flush) { location.reload(); return; }
+    window.__aitStore.flush().then(function (saved) { if (saved) location.reload(); }); // 저장 못 한 기록이 있으면 새로 고치지 않아요
   });
+
+  /* ───────── 토스 저장소에 여러 번 저장하지 못했을 때(앱인토스) ───────── */
+  window.__appSaveFailed = function () {
+    showToast('기록을 저장하지 못했어요. 앱을 닫지 말고 잠시 뒤 다시 적어 주세요', [], { ms: 4000 });
+  };
 
   /* ───────── 안드로이드 뒤로가기(앱인토스): 하나 처리하면 true, 처리할 게 없으면 false → 미니앱 종료 ───────── */
   window.__appBack = function () {

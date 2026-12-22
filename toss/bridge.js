@@ -7,7 +7,7 @@ const cache = new Map();
 let dirty = false;
 let timer = 0;
 let failures = 0;
-let chain = Promise.resolve();
+let chain = Promise.resolve(true); // 마지막 저장이 됐는지(true/false)
 
 function mirror(key, value) {
   try {
@@ -29,13 +29,19 @@ function flushNow() {
   dirty = false;
   const text = JSON.stringify(Object.fromEntries(cache));
   chain = chain
-    .then(() => Storage.setItem(BLOB_KEY, text))
-    .then(() => { failures = 0; })
+    .then(() => withTimeout(Storage.setItem(BLOB_KEY, text), 10000)) // 응답이 없어도 다음 저장이 막히지 않게
+    .then(() => { failures = 0; return true; })
     .catch(() => {
-      // 실패하면 최대 3번까지, 간격을 늘려 다시 시도해요
+      // 실패하면 최대 3번까지, 간격을 늘려 다시 시도하고 그래도 안 되면 알려요(다음에 저장할 때 또 시도해요)
       dirty = true;
       failures += 1;
+      clearTimeout(timer);
       if (failures <= 3) timer = setTimeout(flushNow, 1000 * failures);
+      else {
+        failures = 0;
+        if (window.__appSaveFailed) window.__appSaveFailed();
+      }
+      return false;
     });
   return chain;
 }
@@ -120,14 +126,19 @@ function setupBack() {
         const handled = typeof window.__appBack === 'function' && window.__appBack();
         if (handled) return;
         // 처리할 게 없으면(최초 화면) 저장을 마치고 미니앱을 닫아요
-        flushNow().finally(() => { closeView().catch(() => {}); });
+        // 저장소가 응답하지 않아도 3초 뒤에는 닫혀요
+        withTimeout(flushNow(), 3000).catch(() => {}).then(() => closeView()).catch(() => {});
       },
       onError: () => {},
     });
   } catch (e) { /* 토스 밖에서는 무시 */ }
 }
 
-window.__aitSaveFile = (fileName, base64, mimeType) => saveBase64Data({ data: base64, fileName, mimeType });
+window.__aitSaveFile = async (fileName, base64, mimeType) => {
+  // 지원하지 않는 토스 앱에서는 saveBase64Data가 오류 없이 끝나서, 저장된 것처럼 보이지 않게 먼저 확인해요
+  if (!saveBase64Data.isSupported()) throw new Error('unsupported');
+  await saveBase64Data({ data: base64, fileName, mimeType });
+};
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow(); });
 window.addEventListener('pagehide', () => { flushNow(); });
