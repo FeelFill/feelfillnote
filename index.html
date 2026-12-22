@@ -506,6 +506,8 @@ html[data-theme="dark"] .todo-ghost { box-shadow: 0 14px 30px rgba(0, 0, 0, .55)
   font-family: var(--font-sans);
 }
 .defer-zone.show { opacity: 1; transform: translate(-50%, 0); }
+.defer-zone.top { top: calc(14px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -28px); }
+.defer-zone.top.show { transform: translate(-50%, 0); }
 .defer-zone.hot { background: var(--blue-solid); border-color: var(--blue-solid); border-style: solid; color: #FFFFFF; z-index: 1300; }
 html[data-theme="dark"] .defer-zone { box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
 .dz-title { display: block; font-size: 14px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; }
@@ -788,7 +790,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     <h2 class="intro-title" id="introTitle">필노트는 이렇게 써요</h2>
     <ul class="intro-list">
       <li><span class="intro-ico" aria-hidden="true">💊</span><span class="intro-txt"><b>오늘 약 · 영양제</b><span>먹었으면 이름을 눌러 체크해요.</span></span></li>
-      <li><span class="intro-ico" aria-hidden="true">🗓️</span><span class="intro-txt"><b>이번 주 일정</b><span>시간과 할 일을 적으면 시간순으로 정리돼요. 길게 눌러 끌면 순서를 바꾸거나 다음 날로 미룰 수 있어요. 식단 탭에선 끼니별 메뉴를 적어요.</span></span></li>
+      <li><span class="intro-ico" aria-hidden="true">🗓️</span><span class="intro-txt"><b>이번 주 일정</b><span>시간과 할 일을 적으면 시간순으로 정리돼요. 길게 눌러 끌면 순서를 바꾸거나, 다음 날로 미루거나 앞날로 당길 수 있어요. 식단 탭에선 끼니별 메뉴를 적어요.</span></span></li>
       <li><span class="intro-ico" aria-hidden="true">✅</span><span class="intro-txt"><b>데일리 루틴</b><span>누를 때마다 ○ 완료 → △ 조금 → × 못함으로 바뀌고, 월간 체크표에 쌓여요.</span></span></li>
       <li><span class="intro-ico" aria-hidden="true">✏️</span><span class="intro-txt"><b>한 줄 일기 · 회고</b><span>오늘 한 줄과 기분 점수를 남기고, 월말엔 ‘일기장 · 회고’ 탭에서 돌아봐요.</span></span></li>
     </ul>
@@ -1122,7 +1124,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
       todoSections.appendChild(renderTodoSection(selectedDate, 'single'));
     }
     if (pane === 'todo') {
-      todoSections.appendChild(el('p', 'todo-hint', '일정을 길게 눌러 끌면 순서를 바꾸거나 다음 날로 미룰 수 있어요'));
+      todoSections.appendChild(el('p', 'todo-hint', '일정을 길게 눌러 끌면 순서를 바꾸거나, 다음 날로 미루거나 앞날로 당길 수 있어요'));
     }
     if (sy !== null) window.scrollTo(0, sy);
 
@@ -1966,6 +1968,8 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   /* ───────── 토스트 ───────── */
   var deferZoneEl = null;
   var deferTitleEl = null;
+  var advanceZoneEl = null;
+  var advanceTitleEl = null;
   var toastEl = null;
   var toastTimer = 0;
   function ensureTodoDragUi() {
@@ -1976,6 +1980,14 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
       deferZoneEl.appendChild(deferTitleEl);
       deferZoneEl.appendChild(el('span', 'dz-sub', '여기로 끌어다 놓으면 옮겨져요'));
       document.body.appendChild(deferZoneEl);
+    }
+    if (!advanceZoneEl) {
+      advanceZoneEl = el('div', 'defer-zone top');
+      advanceZoneEl.setAttribute('aria-hidden', 'true');
+      advanceTitleEl = el('span', 'dz-title');
+      advanceZoneEl.appendChild(advanceTitleEl);
+      advanceZoneEl.appendChild(el('span', 'dz-sub', '여기로 끌어다 놓으면 앞당겨져요'));
+      document.body.appendChild(advanceZoneEl);
     }
     if (!toastEl) {
       toastEl = el('div', 'todo-toast');
@@ -2120,10 +2132,24 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     deferZoneEl.classList.add('show');
     deferZoneEl.classList.remove('hot');
 
+    // 전날이 오늘이거나 그 뒤일 때만 '앞당기기' 영역을 보여 준다(지난 날로는 당기지 않음)
+    var prevD = addDays(parseYmd(press.dateStr), -1);
+    var prevStr = ymd(prevD);
+    var canAdvance = prevStr >= TODAY_STR;
+    if (canAdvance) {
+      var pMd = (prevD.getMonth() + 1) + '/' + prevD.getDate();
+      var pWd = WEEKDAYS[prevD.getDay()];
+      advanceTitleEl.textContent = prevStr === TODAY_STR ? '↑ 오늘(' + pMd + ' ' + pWd + ')로 당기기' : '↑ ' + pMd + '(' + pWd + ')로 당기기';
+      advanceZoneEl.classList.add('show');
+    } else {
+      advanceZoneEl.classList.remove('show');
+    }
+    advanceZoneEl.classList.remove('hot');
+
     todoDrag = {
       li: li, ul: press.ul, dateStr: press.dateStr, idx: press.idx, ghost: ghost,
       pointerId: press.pointerId, pointerType: press.pointerType,
-      grabDY: press.lastY - rect.top, lastX: x, lastY: y, hot: false, raf: 0, scrollV: 0
+      grabDY: press.lastY - rect.top, lastX: x, lastY: y, hot: false, hotUp: false, canAdvance: canAdvance, raf: 0, scrollV: 0
     };
     vibrate(15);
     updateTodoDrag(x, y);
@@ -2152,7 +2178,14 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
       deferZoneEl.classList.toggle('hot', hot);
       if (hot) vibrate(8);
     }
-    if (hot) { d.scrollV = 0; return; }
+    var az = advanceZoneEl.getBoundingClientRect();
+    var hotUp = !hot && d.canAdvance && y <= az.bottom + 16;
+    if (hotUp !== d.hotUp) {
+      d.hotUp = hotUp;
+      advanceZoneEl.classList.toggle('hot', hotUp);
+      if (hotUp) vibrate(8);
+    }
+    if (hot || hotUp) { d.scrollV = 0; return; }
 
     // 같은 날 순서 바꾸기
     var sibs = Array.prototype.slice.call(d.ul.querySelectorAll('li.todo-item')).filter(function (n) { return n !== d.li; });
@@ -2170,8 +2203,9 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     // 가장자리 자동 스크롤
     var edge = 84;
     var bottomLimit = dz.top;
+    var topLimit = d.canAdvance ? az.bottom + 16 : 0;
     var v = 0;
-    if (y < edge && window.scrollY > 0) v = -Math.ceil((edge - y) / 7);
+    if (y < topLimit + edge && y > topLimit && window.scrollY > 0) v = -Math.ceil((topLimit + edge - y) / 7);
     else if (y > bottomLimit - edge && y < bottomLimit) v = Math.ceil((y - (bottomLimit - edge)) / 7);
     d.scrollV = Math.max(-12, Math.min(12, v));
   }
@@ -2183,9 +2217,10 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     cancelAnimationFrame(d.raf);
     todoSuppressClickUntil = Date.now() + 450;
     var wasHot = d.hot && !cancelled;
+    var wasHotUp = d.hotUp && !cancelled;
     var orderIdx = null;
     var movedTo = -1;
-    if (!wasHot && !cancelled) {
+    if (!wasHot && !wasHotUp && !cancelled) {
       var lis = Array.prototype.slice.call(d.ul.querySelectorAll('li.todo-item'));
       var idxs = lis.map(function (n) { return n === d.li ? d.idx : Number(n.dataset.idx); });
       var identity = idxs.every(function (v, i) { return v === i; });
@@ -2196,8 +2231,11 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     document.body.classList.remove('todo-dragging');
     deferZoneEl.classList.remove('show');
     deferZoneEl.classList.remove('hot');
+    advanceZoneEl.classList.remove('show');
+    advanceZoneEl.classList.remove('hot');
 
-    if (wasHot) { finishTodoDefer(d.dateStr, d.idx); return; }
+    if (wasHot) { finishTodoDefer(d.dateStr, d.idx, 1); return; }
+    if (wasHotUp) { finishTodoDefer(d.dateStr, d.idx, -1); return; }
     if (orderIdx) {
       var arr = readTodos(d.dateStr);
       var newArr = orderIdx.map(function (i) { return arr[i]; }).filter(Boolean);
@@ -2263,11 +2301,12 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     showToast('“' + label + '” 위치를 옮겼어요', actions, { ms: 8000 });
   }
 
-  function finishTodoDefer(ds, idx) {
+  function finishTodoDefer(ds, idx, delta) {
+    delta = delta === -1 ? -1 : 1;
     var src = readTodos(ds);
     var item = src[idx];
     if (!item) { renderWeek({ keepScroll: true }); return; }
-    var nextD = addDays(parseYmd(ds), 1);
+    var nextD = addDays(parseYmd(ds), delta);
     var nextStr = ymd(nextD);
     var nextList = src.slice();
     nextList.splice(idx, 1);
@@ -2277,7 +2316,9 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     var label = shortLabel(item.text, 12);
     var md = (nextD.getMonth() + 1) + '/' + nextD.getDate();
     var wd = WEEKDAYS[nextD.getDay()];
-    var msg = nextStr === TOMORROW_STR ? '“' + label + '” 내일(' + md + ' ' + wd + ')로 옮겼어요' : '“' + label + '” ' + md + ' (' + wd + ')로 옮겼어요';
+    var msg;
+    if (delta === -1) msg = nextStr === TODAY_STR ? '“' + label + '” 오늘(' + md + ' ' + wd + ')로 당겼어요' : '“' + label + '” ' + md + ' (' + wd + ')로 당겼어요';
+    else msg = nextStr === TOMORROW_STR ? '“' + label + '” 내일(' + md + ' ' + wd + ')로 옮겼어요' : '“' + label + '” ' + md + ' (' + wd + ')로 옮겼어요';
     showToast(msg, [{ label: '되돌리기', run: function () { undoTodoDefer(ds, nextStr, item, idx); } }], { ms: 8000 });
   }
 
