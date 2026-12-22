@@ -869,7 +869,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     themeBtn.textContent = mode === 'dark' ? '☀️' : '🌙';
   }
   (function initTheme() {
-    if (IS_AIT) { applyTheme('light'); themeBtn.hidden = true; return; }
+    if (IS_AIT) { applyTheme('light'); themeBtn.style.display = 'none'; return; }
     var p = lsGet('theme_pref');
     var mode = (p === 'dark' || p === 'light') ? p
       : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
