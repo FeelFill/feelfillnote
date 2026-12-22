@@ -23,3 +23,10 @@ GitHub Pages(main 브랜치 루트)로 배포하는 PWA예요. 배포 주소: ht
 - 확인할 때는 아직 보낸 적 없는 주소(예: `https://feelfill.github.io/feelfillnote/?v=새숫자`)로 보내요.
 - 카카오톡은 설명(`og:description`) 안의 줄바꿈을 지워요. 두 줄로 보이려면 굵은 제목(`og:title`)과 설명으로 나눠요.
 - 제목이 길면 카카오톡에서 끝이 잘려요. `앱 이름 · 짧은 문구` 형태로, 한글 기준 13칸 안팎에 맞춰요.
+
+## 앱인토스(토스 미니앱) 빌드 — `toss/`
+- 웹 버전(`index.html`)은 그대로 두고, `toss/`에서 토스용 번들 `filnote.ait`를 만들어요(`cd toss && npm install && npm run build`). appName은 `filnote`(변경 불가).
+- `toss/prepare.mjs`가 `../index.html`을 토스용으로 바꿔 `toss/src/`에 만들어요. 그래서 `index.html`의 다음 표시는 바꾸면 안 돼요: `<head>`, viewport meta, 본문 스크립트 시작 `<script>\n(function () {\n  'use strict';`, 마지막 `</script>`.
+- `index.html` 안의 토스 분기는 `IS_AIT`(= `window.__AIT__`)로 해요. 저장은 꼭 `lsGet/lsSet/lsDel`을 거쳐야 토스 `Storage`로 가요(`localStorage` 직접 사용 금지).
+- 안드로이드 뒤로가기는 `window.__appBack()`이 처리해요. 새 팝업·시트·편집 상태를 만들면 여기에도 닫는 순서를 추가해요.
+- 토스 버전에서는 진입 직후 자동 팝업·홈 화면 추가 안내·서비스 워커·외부 글꼴을 쓰지 않아요.
