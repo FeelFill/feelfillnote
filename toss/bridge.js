@@ -1,6 +1,7 @@
 // 앱인토스(토스 앱) 연결: 저장소 · 안드로이드 뒤로가기 · 확대 막기 · 파일 저장
 import { Storage, graniteEvent, closeView, saveBase64Data } from '@apps-in-toss/web-framework';
 
+const IN_TOSS = !!window.ReactNativeWebView; // 아니면 브라우저 미리보기예요
 const BLOB_KEY = 'filnote_store_v1'; // 기록 전체를 한 덩어리로 저장(시작할 때 한 번만 읽어요)
 const cache = new Map();
 let dirty = false;
@@ -64,15 +65,27 @@ const store = {
   flush() { return flushNow(); },
 };
 
+// 토스 저장소를 읽어요. 느리거나 실패하면 간격을 늘려 세 번까지 시도하고, 끝내 안 되면 오류를 던져요
+async function readBlob() {
+  let lastError;
+  for (const wait of [0, 500, 1500]) {
+    if (wait) await new Promise((r) => { setTimeout(r, wait); });
+    try { return await withTimeout(Storage.getItem(BLOB_KEY), 5000); } catch (e) { lastError = e; }
+  }
+  throw lastError;
+}
+
+// 못 읽었는데 빈 화면으로 시작하면 그 상태가 기존 기록을 덮어써요. 그래서 읽기에 실패하면 false를 돌려주고 앱을 시작하지 않아요
 async function hydrate() {
   let raw = null;
-  let sdkOk = true;
-  try { raw = await withTimeout(Storage.getItem(BLOB_KEY), 1500); } catch (e) { sdkOk = false; }
+  if (IN_TOSS) {
+    try { raw = await readBlob(); } catch (e) { return false; }
+  }
   if (typeof raw === 'string' && raw) {
     try {
       const obj = JSON.parse(raw);
       Object.keys(obj).forEach((k) => { if (typeof obj[k] === 'string') cache.set(k, obj[k]); });
-      return;
+      return true;
     } catch (e) { /* 아래로 */ }
   }
   // 첫 실행이거나 토스 밖(브라우저 미리보기): 이 기기의 localStorage에서 가져와요
@@ -82,7 +95,15 @@ async function hydrate() {
       if (k) cache.set(k, localStorage.getItem(k));
     }
   } catch (e) { /* 무시 */ }
-  if (sdkOk && cache.size) scheduleSave();
+  if (IN_TOSS && cache.size) scheduleSave();
+  return true;
+}
+
+function showLoadError() {
+  const p = document.createElement('p');
+  p.textContent = '기록을 불러오지 못했어요. 닫았다가 다시 열어 주세요. 적어 둔 기록은 그대로 있어요.';
+  p.style.cssText = 'padding:40vh 28px 0;text-align:center;word-break:keep-all';
+  document.body.replaceChildren(p);
 }
 
 function blockZoom() {
@@ -114,7 +135,7 @@ window.addEventListener('pagehide', () => { flushNow(); });
 (async () => {
   window.__aitStore = store;
   blockZoom();
-  await hydrate();
-  setupBack();
+  setupBack(); // 불러오는 중이거나 실패한 화면에서도 뒤로가기로 닫을 수 있게 먼저 연결해요
+  if (!(await hydrate())) { showLoadError(); return; }
   if (typeof window.__appMain === 'function') window.__appMain();
 })();
