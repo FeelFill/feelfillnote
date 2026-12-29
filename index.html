@@ -853,12 +853,17 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
   function ymKey(y, m) { return y + '-' + pad(m); }
 
-  var NOW = new Date();
-  var TODAY_Y = NOW.getFullYear();
-  var TODAY_M = NOW.getMonth() + 1;
-  var TODAY_D = NOW.getDate();
-  var TODAY_STR = ymd(NOW);
-  var TOMORROW_STR = ymd(addDays(NOW, 1));
+  // 자정이 지나면 refreshToday()가 다시 채운다
+  var NOW, TODAY_Y, TODAY_M, TODAY_D, TODAY_STR, TOMORROW_STR;
+  function setToday() {
+    NOW = new Date();
+    TODAY_Y = NOW.getFullYear();
+    TODAY_M = NOW.getMonth() + 1;
+    TODAY_D = NOW.getDate();
+    TODAY_STR = ymd(NOW);
+    TOMORROW_STR = ymd(addDays(NOW, 1));
+  }
+  setToday();
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var DAY_MS = 86400000;
 
@@ -893,7 +898,10 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   });
 
   /* ───────── 헤더 · 탭 ───────── */
-  $('todayPill').textContent = pad(TODAY_M) + '.' + pad(TODAY_D) + ' (' + WEEKDAYS[NOW.getDay()] + ')';
+  function renderTodayPill() {
+    $('todayPill').textContent = pad(TODAY_M) + '.' + pad(TODAY_D) + ' (' + WEEKDAYS[NOW.getDay()] + ')';
+  }
+  renderTodayPill();
   var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
   tabBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -927,8 +935,11 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     if (meds.indexOf('신지록신') >= 0) { meds = meds.filter(function (m) { return m !== '신지록신'; }); writeJSON('meds_list', meds); }
     lsSet('pilnote_meds_cleanup', '1');
   }
-  var medsTaken = readJSON('meds_taken_' + TODAY_STR, {});
-  if (!isObj(medsTaken)) medsTaken = {};
+  function readMedsTaken() {
+    var v = readJSON('meds_taken_' + TODAY_STR, {});
+    return isObj(v) ? v : {};
+  }
+  var medsTaken = readMedsTaken();
   var medsPills = $('medsPills');
   var medEditBtn = $('medEditBtn');
   var medsEditing = false;
@@ -940,6 +951,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     var idx = meds.indexOf(name);
     if (idx < 0) return;
     var taken = !!medsTaken[name];
+    var day = TODAY_STR;
     meds.splice(idx, 1);
     delete medsTaken[name];
     saveMeds();
@@ -947,7 +959,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     showToast('“' + name + '” 항목을 지웠어요', [{ label: '되돌리기', run: function () {
       if (meds.indexOf(name) < 0) {
         meds.splice(Math.min(idx, meds.length), 0, name);
-        if (taken) medsTaken[name] = true;
+        if (taken && day === TODAY_STR) medsTaken[name] = true;
         saveMeds();
       }
       renderMeds();
@@ -2645,6 +2657,55 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     if (e.key === 'Escape') { e.preventDefault(); closeIntro(); return; }
     if (e.key === 'Tab') { e.preventDefault(); $('introOk').focus(); }
   });
+
+  /* ───────── 날짜가 바뀌면 오늘 다시 맞추기 ───────── */
+  var lastInputAt = 0;
+  function refreshToday(returning) {
+    if (ymd(new Date()) === TODAY_STR || todoDrag) return;
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+      // 쓰는 중에 자정을 넘기면 그 글은 쓰기 시작한 날에 남기고, 다 쓴 뒤에 날짜를 넘긴다
+      if (!returning && Date.now() - lastInputAt < 60000) return;
+      a.blur();
+    }
+    cancelTodoPress();
+    var wasToday = selectedDate === TODAY_STR;
+    var wasThisMonth = viewYear === TODAY_Y && viewMonth === TODAY_M;
+    // 아직 추가하지 않은 할 일 글은 지우지 않고 옮겨 둔다
+    var drafts = Array.prototype.map.call(todoSections.querySelectorAll('.sec-form'), function (f) {
+      var t = f.querySelector('.sec-input'), tm = f.querySelector('.sec-time-input');
+      return t && tm ? { ds: t.dataset.ds, text: t.value, time: tm.value } : null;
+    }).filter(function (d) { return d && d.text; });
+
+    setToday();
+    medsTaken = readMedsTaken();
+    if (wasToday) { selectedDate = TODAY_STR; weekStart = mondayOf(NOW); }
+    else if (pane === 'todo' && selectedDate === TODAY_STR) viewMode = 'pair';
+    if (wasThisMonth) { viewYear = TODAY_Y; viewMonth = TODAY_M; }
+    scrolledMonth = null;
+
+    renderTodayPill();
+    renderGoal();
+    renderMeds();
+    renderWeek({ keepScroll: true });
+    drafts.reverse().forEach(function (d) {
+      var t = todoSections.querySelector('.sec-input[data-ds="' + d.ds + '"]') || todoSections.querySelector('.sec-input[data-ds="' + TODAY_STR + '"]');
+      if (!t || t.value) return;
+      t.value = d.text;
+      t.form.querySelector('.sec-time-input').value = d.time;
+    });
+    renderDailyRoutines();
+    renderMatrix();
+    renderTodayDiaryControls();
+    renderMoodChart();
+    renderDiaryBook();
+  }
+  document.addEventListener('input', function () { lastInputAt = Date.now(); }, true);
+  document.addEventListener('focusout', function () { setTimeout(refreshToday, 0); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshToday(true); });
+  window.addEventListener('pageshow', function () { refreshToday(true); });
+  window.addEventListener('focus', function () { refreshToday(); });
+  setInterval(refreshToday, 15000);
 
   /* ───────── 초기 렌더 ───────── */
   renderGoal();
