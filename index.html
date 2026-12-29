@@ -791,6 +791,9 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   <footer class="app-foot">
     <button type="button" class="foot-link" id="introLink">필노트 사용법</button>
     <button type="button" class="foot-link" id="installLink" hidden>홈 화면에 앱처럼 추가하기</button>
+    <button type="button" class="foot-link" id="backupLink">기록 백업</button>
+    <button type="button" class="foot-link" id="restoreLink">기록 복원</button>
+    <input type="file" id="restoreFile" class="hidden" aria-label="백업 파일 고르기">
   </footer>
 </div>
 
@@ -802,6 +805,20 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     <p class="sheet-sub" id="installSub"></p>
     <div id="installBody"></div>
     <div class="sheet-actions" id="installActions"></div>
+  </div>
+</div>
+<!-- 기록 복원 확인 -->
+<div class="sheet-scrim hidden" id="restoreSheet">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="restoreTitle" tabindex="-1">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <h2 class="sheet-title" id="restoreTitle">이 백업으로 복원할까요?</h2>
+    <p class="sheet-sub" id="restoreSub"></p>
+    <p class="install-note">지금 이 기기에 있는 필노트 기록은 <b>모두 지워지고</b> 백업 파일의 기록으로 바뀌어요.</p>
+    <div class="sheet-actions">
+      <button type="button" class="sheet-btn sheet-btn--dark" id="restoreOk">복원하기</button>
+      <button type="button" class="sheet-btn" id="restoreBackupFirst">지금 기록 먼저 백업하기</button>
+      <button type="button" class="sheet-btn sheet-btn--quiet" id="restoreCancel">취소</button>
+    </div>
   </div>
 </div>
 <!-- 첫 방문 사용법 팝업 -->
@@ -2477,7 +2494,7 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   var install = { deferred: null, pendingAuto: false };
   var installSheet = $('installSheet');
   function isInstallOpen() { return !installSheet.classList.contains('hidden'); }
-  function isOverlayOpen() { return isIntroOpen() || isInstallOpen(); }
+  function isOverlayOpen() { return isIntroOpen() || isInstallOpen() || !$('restoreSheet').classList.contains('hidden'); }
   function isStandalone() {
     try {
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
@@ -2658,6 +2675,141 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     if (e.key === 'Tab') { e.preventDefault(); $('introOk').focus(); }
   });
 
+  /* ───────── 기록 백업 · 복원 ───────── */
+  // 필노트 기록 키만 다룬다. 같은 주소를 쓰는 할망수첩 기록과 화면 설정은 건드리지 않는다.
+  var RECORD_KEY = /^(meds_list|routines_list|(monthly_goal|routine_log|diary|monthly_review)_\d{4}-\d{2}|(meds_taken|todo|todo_manual|meal)_\d{4}-\d{2}-\d{2})$/;
+  var RESTORED_FLAG = 'pilnote_restored';
+  var restoreSheet = $('restoreSheet');
+  var restoreFile = $('restoreFile');
+  var pendingRestore = null;
+  function collectRecords() {
+    var data = {};
+    for (var i = 0; i < window.localStorage.length; i++) {
+      var k = window.localStorage.key(i);
+      if (RECORD_KEY.test(k)) data[k] = window.localStorage.getItem(k);
+    }
+    return data;
+  }
+  function backupRecords() {
+    var text, name = '필노트-백업-' + ymd(new Date()) + '.txt';
+    try {
+      text = JSON.stringify({ app: 'pilnote', version: 1, createdAt: new Date().toISOString(), data: collectRecords() });
+    } catch (e) {
+      showToast('기록을 읽지 못해 백업하지 못했어요', [], { ms: 4000 });
+      return;
+    }
+    var env = envInfo();
+    // 휴대폰에서는 공유 창(카카오톡·드라이브·파일)으로 보낸다. 안드로이드 공유는 .json을 막아서 .txt로 만든다.
+    if (env.mobile && navigator.share && navigator.canShare) {
+      try {
+        var file = new File([text], name, { type: 'text/plain' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file] }).then(function () {
+            showToast('백업 파일을 내보냈어요. 잘 보관해 주세요', [], { ms: 4000 });
+          }, function (err) {
+            if (!err || err.name !== 'AbortError') downloadBackup(text, name, env);
+          });
+          return;
+        }
+      } catch (e) { /* 아래 내려받기로 */ }
+    }
+    downloadBackup(text, name, env);
+  }
+  function downloadBackup(text, name, env) {
+    if (env.inApp) {
+      showToast('지금 연 앱 안에서는 백업 파일을 저장할 수 없어요', [], { ms: 5000 });
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    var a = el('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    showToast('백업 파일을 내려받아요. 다운로드 폴더를 확인해 주세요', [], { ms: 5000 });
+  }
+  function validRecord(k, raw) {
+    if (typeof raw !== 'string') return false;
+    if (/^(monthly_goal|monthly_review|todo_manual)_/.test(k)) return true;
+    var v;
+    try { v = JSON.parse(raw); } catch (e) { return false; }
+    if (/^routine_log_/.test(k)) {
+      return isObj(v) && Object.keys(v).every(function (d) {
+        return isObj(v[d]) && Object.keys(v[d]).every(function (id) { return CYCLE.indexOf(v[d][id]) >= 0; });
+      });
+    }
+    if (/^(meds_list|routines_list|todo_|meal_)/.test(k)) return Array.isArray(v);
+    return isObj(v);
+  }
+  // 백업 파일이 아니거나 한 군데라도 깨졌으면 null
+  function parseBackup(text) {
+    var b;
+    try { b = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return null; }
+    if (!isObj(b) || b.app !== 'pilnote' || b.version !== 1 || !isObj(b.data)) return null;
+    var keys = Object.keys(b.data);
+    if (!keys.length || !keys.every(function (k) { return RECORD_KEY.test(k) && validRecord(k, b.data[k]); })) return null;
+    return b;
+  }
+  function backupSummary(b) {
+    var diary = 0, todo = 0;
+    Object.keys(b.data).forEach(function (k) {
+      if (/^diary_/.test(k)) {
+        var book = JSON.parse(b.data[k]);
+        Object.keys(book).forEach(function (d) { var e = getEntry(book, d); if (e.text || e.mood !== null) diary++; });
+      } else if (/^todo_\d/.test(k)) todo += JSON.parse(b.data[k]).length;
+    });
+    var at = new Date(b.createdAt);
+    var when = isNaN(at) ? '' : at.getFullYear() + '년 ' + (at.getMonth() + 1) + '월 ' + at.getDate() + '일 백업 · ';
+    return when + '일기 ' + diary + '일 · 할 일 ' + todo + '개';
+  }
+  function closeRestore() { restoreSheet.classList.add('hidden'); pendingRestore = null; }
+  function applyRestore() {
+    if (!pendingRestore) return;
+    var data = pendingRestore.data;
+    var store = window.localStorage;
+    var before = null;
+    function replaceWith(next) {
+      Object.keys(collectRecords()).forEach(function (k) { store.removeItem(k); });
+      Object.keys(next).forEach(function (k) { store.setItem(k, next[k]); });
+    }
+    try {
+      before = collectRecords();
+      replaceWith(data);
+    } catch (e) {
+      // 저장 공간이 모자라면 원래 기록으로 되돌린다
+      if (before) { try { replaceWith(before); } catch (e2) { /* 무시 */ } }
+      closeRestore();
+      showToast('저장 공간이 모자라 복원하지 못했어요. 원래 기록은 그대로예요', [], { ms: 6000 });
+      return;
+    }
+    try { window.sessionStorage.setItem(RESTORED_FLAG, '1'); } catch (e) { /* 무시 */ }
+    location.reload();
+  }
+  $('backupLink').addEventListener('click', backupRecords);
+  $('restoreLink').addEventListener('click', function () { restoreFile.value = ''; restoreFile.click(); });
+  restoreFile.addEventListener('change', function () {
+    var f = restoreFile.files && restoreFile.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onerror = function () { showToast('파일을 읽지 못했어요. 다시 골라 주세요', [], { ms: 4000 }); };
+    reader.onload = function () {
+      var b = parseBackup(reader.result);
+      if (!b) { showToast('필노트 백업 파일이 아니거나 파일이 손상됐어요', [], { ms: 5000 }); return; }
+      pendingRestore = b;
+      $('restoreSub').textContent = backupSummary(b);
+      restoreSheet.classList.remove('hidden');
+      restoreSheet.querySelector('.sheet-panel').focus({ preventScroll: true });
+    };
+    reader.readAsText(f);
+  });
+  $('restoreOk').addEventListener('click', applyRestore);
+  $('restoreBackupFirst').addEventListener('click', backupRecords);
+  $('restoreCancel').addEventListener('click', closeRestore);
+  restoreSheet.addEventListener('click', function (e) { if (e.target === restoreSheet) closeRestore(); });
+  restoreSheet.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeRestore(); } });
+
   /* ───────── 날짜가 바뀌면 오늘 다시 맞추기 ───────── */
   var lastInputAt = 0;
   function refreshToday(returning) {
@@ -2716,6 +2868,12 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   renderTodayDiaryControls();
   renderMoodChart();
   if (lsGet(INTRO_KEY) !== '1') openIntro();
+  try {
+    if (window.sessionStorage.getItem(RESTORED_FLAG)) {
+      window.sessionStorage.removeItem(RESTORED_FLAG);
+      showToast('기록을 복원했어요', [], { ms: 4000 });
+    }
+  } catch (e) { /* 무시 */ }
   setupInstall();
 
   if ('serviceWorker' in navigator) {
