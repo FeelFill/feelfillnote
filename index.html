@@ -175,6 +175,24 @@ body {
 .med-pill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .med-pill.on .dot { border-color: var(--on-accent); color: var(--on-accent); }
 .med-pill:active { transform: scale(.96); }
+.meds-tools { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.med-edit-btn {
+  position: relative; border: 1px solid var(--border); background: var(--paper); color: var(--ink-muted); border-radius: 999px; padding: 4px 10px;
+  font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 1.25; cursor: pointer; white-space: nowrap;
+}
+.med-edit-btn::after { content: ''; position: absolute; inset: -9px -3px; }
+.med-edit-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.meds-pills.editing { flex-direction: column; gap: 6px; }
+.med-edit-row { display: flex; align-items: center; gap: 6px; }
+.med-name-input {
+  flex: 1; min-width: 0; min-height: 38px; border: 1px solid var(--border); background: var(--paper-alt); color: var(--ink); border-radius: 10px;
+  padding: 6px 11px; font-family: var(--font-sans); font-size: 13.5px; letter-spacing: -0.02em; outline: none;
+}
+.med-name-input:focus { background: var(--paper); border-color: var(--border-strong); }
+.med-del-btn {
+  flex-shrink: 0; min-height: 38px; border: 1px solid var(--border); background: var(--paper); color: var(--no); border-radius: 10px; padding: 6px 13px;
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer;
+}
 
 /* 2. 주간 캘린더 */
 .wk-card { background: var(--paper); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 15px 14px 10px; width: 100%; min-width: 0; }
@@ -666,9 +684,12 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
     <section class="meds-card" aria-label="오늘 약과 영양제 복용 체크">
       <div class="meds-head">
         <h2 class="card-title">💊 오늘 약 · 영양제</h2>
-        <form class="med-add-inline" id="medAddForm">
-          <input type="text" id="medAddInput" class="med-add-input" placeholder="+ 약 추가">
-        </form>
+        <div class="meds-tools">
+          <form class="med-add-inline" id="medAddForm">
+            <input type="text" id="medAddInput" class="med-add-input" placeholder="+ 약 추가">
+          </form>
+          <button type="button" class="med-edit-btn" id="medEditBtn" aria-pressed="false" aria-label="약 이름 수정·삭제">편집</button>
+        </div>
       </div>
       <div class="meds-pills" id="medsPills"></div>
     </section>
@@ -909,9 +930,85 @@ html[data-theme="dark"] .sheet-scrim { background: rgba(0, 0, 0, .6); }
   var medsTaken = readJSON('meds_taken_' + TODAY_STR, {});
   if (!isObj(medsTaken)) medsTaken = {};
   var medsPills = $('medsPills');
+  var medEditBtn = $('medEditBtn');
+  var medsEditing = false;
+  function saveMeds() {
+    writeJSON('meds_list', meds);
+    writeJSON('meds_taken_' + TODAY_STR, medsTaken);
+  }
+  function deleteMed(name) {
+    var idx = meds.indexOf(name);
+    if (idx < 0) return;
+    var taken = !!medsTaken[name];
+    meds.splice(idx, 1);
+    delete medsTaken[name];
+    saveMeds();
+    renderMeds();
+    showToast('“' + name + '” 항목을 지웠어요', [{ label: '되돌리기', run: function () {
+      if (meds.indexOf(name) < 0) {
+        meds.splice(Math.min(idx, meds.length), 0, name);
+        if (taken) medsTaken[name] = true;
+        saveMeds();
+      }
+      renderMeds();
+    } }], { ms: 8000 });
+  }
+  function renderMedEditRow(name) {
+    var row = el('div', 'med-edit-row');
+    var inp = el('input', 'med-name-input');
+    inp.type = 'text';
+    inp.value = name;
+    inp.setAttribute('aria-label', name + ' 이름 수정');
+    var del = el('button', 'med-del-btn', '삭제');
+    del.type = 'button';
+    del.setAttribute('aria-label', name + ' 삭제');
+    // 여기서 다시 그리면 이어지는 '삭제'·'완료' 탭이 사라지므로 값만 바꾼다
+    inp.addEventListener('change', function () {
+      var v = inp.value.trim();
+      var idx = meds.indexOf(name);
+      if (idx < 0) return;
+      if (!v || (v !== name && meds.indexOf(v) >= 0)) {
+        showToast(v ? '이미 있는 이름이에요' : '이름을 비워 둘 수 없어요', [], { ms: 2400 });
+        inp.value = name;
+        return;
+      }
+      inp.value = v;
+      if (v === name) return;
+      meds[idx] = v;
+      if (medsTaken[name]) medsTaken[v] = true; else delete medsTaken[v];
+      delete medsTaken[name];
+      name = v;
+      saveMeds();
+      inp.setAttribute('aria-label', name + ' 이름 수정');
+      del.setAttribute('aria-label', name + ' 삭제');
+    });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !isComposing(e)) { e.preventDefault(); inp.blur(); }
+    });
+    del.addEventListener('click', function () { deleteMed(name); });
+    row.appendChild(inp);
+    row.appendChild(del);
+    return row;
+  }
+  medEditBtn.addEventListener('click', function () {
+    medsEditing = !medsEditing;
+    renderMeds();
+  });
   function renderMeds() {
+    if (!meds.length) medsEditing = false;
+    medEditBtn.hidden = !meds.length;
+    medEditBtn.textContent = medsEditing ? '완료' : '편집';
+    medEditBtn.setAttribute('aria-label', medsEditing ? '약 편집 완료' : '약 이름 편집·삭제');
+    medEditBtn.classList.toggle('active', medsEditing);
+    medEditBtn.setAttribute('aria-pressed', medsEditing ? 'true' : 'false');
+    medsPills.classList.toggle('editing', medsEditing);
     medsPills.innerHTML = '';
+    if (!meds.length) {
+      medsPills.appendChild(el('p', 'empty-hint', '챙겨 먹는 약이나 영양제를 추가해 보세요.'));
+      return;
+    }
     meds.forEach(function (name) {
+      if (medsEditing) { medsPills.appendChild(renderMedEditRow(name)); return; }
       var on = !!medsTaken[name];
       var b = el('button', 'med-pill' + (on ? ' on' : ''));
       b.type = 'button';
